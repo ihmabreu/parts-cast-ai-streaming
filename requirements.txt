@@ -1,0 +1,6 @@
+confluent-kafka[avro]>=2.6,<3
+python-dotenv>=1.0,<2
+requests>=2.31,<3
+streamlit>=1.50,<2
+streamlit-autorefresh>=1.0,<2
+pandas>=2.2,<4

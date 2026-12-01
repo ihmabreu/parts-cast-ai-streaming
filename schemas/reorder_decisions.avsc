@@ -1,0 +1,12 @@
+{
+  "type": "record",
+  "name": "reorder_decisions_value",
+  "namespace": "org.apache.flink.avro.generated.record",
+  "fields": [
+    {"name": "part_id", "type": "string"},
+    {"name": "warehouse_id", "type": "string"},
+    {"name": "forecast_ts", "type": {"type": "long", "logicalType": "timestamp-millis"}},
+    {"name": "status", "type": ["null", "string"], "default": null},
+    {"name": "response", "type": ["null", "string"], "default": null}
+  ]
+}

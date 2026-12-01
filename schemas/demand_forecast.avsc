@@ -1,0 +1,14 @@
+{
+  "type": "record",
+  "name": "demand_forecast_value",
+  "namespace": "org.apache.flink.avro.generated.record",
+  "fields": [
+    {"name": "part_id", "type": "string"},
+    {"name": "warehouse_id", "type": "string"},
+    {"name": "window_start", "type": {"type": "long", "logicalType": "timestamp-millis"}},
+    {"name": "forecast_ts", "type": {"type": "long", "logicalType": "timestamp-millis"}},
+    {"name": "forecast_mean", "type": ["null", "double"], "default": null},
+    {"name": "forecast_q10", "type": ["null", "double"], "default": null},
+    {"name": "forecast_q90", "type": ["null", "double"], "default": null}
+  ]
+}
