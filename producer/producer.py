@@ -1,4 +1,4 @@
-"""Produce deterministic synthetic demand and current inventory to Confluent Cloud."""
+"""Produce synthetic demand and current inventory to Confluent Cloud."""
 
 from __future__ import annotations
 
@@ -62,22 +62,33 @@ def live_usage(
     rng: random.Random,
     spike_count: int | None = None,
 ) -> Iterator[dict[str, Any]]:
-    """Yield live usage, optionally injecting a bounded brake-pad demand spike."""
+    """Yield live usage, optionally injecting bounded demand spikes on randomly chosen parts.
+
+    Spikes cycle through all parts in a shuffled order, so every part gets one
+    spike before any part gets a second one.
+    """
     counter = 0
     spikes = 0
+    spike_order: list[str] = []
+    spike_target: str | None = None
     while True:
         part = PARTS[counter % len(PARTS)]
         part_id = part["part_id"]
         baseline = {"brake-pad-kit": 2, "oil-filter": 1, "wheel-speed-sensor": 1}[part_id]
         quantity = baseline
         if (
-            part_id == "brake-pad-kit"
-            and spike_after is not None
+            spike_after is not None
             and counter >= spike_after
             and (spike_count is None or spikes < spike_count)
         ):
-            quantity += rng.randint(8, 14)
-            spikes += 1
+            if spike_target is None:
+                if not spike_order:
+                    spike_order = rng.sample([p["part_id"] for p in PARTS], len(PARTS))
+                spike_target = spike_order.pop(0)
+            if part_id == spike_target:
+                quantity += rng.randint(8, 14)
+                spikes += 1
+                spike_target = None
         yield {
             "part_id": part_id,
             "warehouse_id": WAREHOUSE_ID,
@@ -128,6 +139,7 @@ def run(
     spike_after: int | None,
     interval_seconds: float,
     spike_count: int | None = None,
+    seed: int | None = None,
 ) -> None:
     kafka_config, sr_config = _client_config()
     producer = Producer(kafka_config)
@@ -189,7 +201,7 @@ def run(
     producer.flush()
     LOG.info("Published %s inventory/supplier snapshots and %s historical usage events", len(PARTS), seeded)
 
-    rng = random.Random(42)
+    rng = random.Random(seed)
     for record in live_usage(spike_after, interval_seconds, rng, spike_count):
         # Publish the new stock level before the usage event, so an agent triggered by the event sees it.
         produce_inventory(record["part_id"], apply_usage(stock, record), record["event_time"])
@@ -204,12 +216,18 @@ def run(
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--history-buckets", type=int, default=30, help="Historical minute buckets per part.")
-    parser.add_argument("--spike-after", type=int, default=None, help="Inject a brake-pad demand spike after N live events.")
+    parser.add_argument("--spike-after", type=int, default=None, help="Inject demand spikes on random parts after N live events.")
     parser.add_argument(
         "--spike-count",
         type=int,
         default=None,
-        help="Limit the number of spiked brake-pad events (each one triggers an agent call). Default: unlimited.",
+        help="Limit the number of spiked events (each one triggers an agent call). Default: unlimited.",
+    )
+    parser.add_argument(
+        "--seed",
+        type=int,
+        default=None,
+        help="Random seed for spike parts and sizes. Default: a different order on each run.",
     )
     parser.add_argument(
         "--interval-seconds",
@@ -225,7 +243,7 @@ def main() -> None:
     if args.spike_count is not None and args.spike_count < 1:
         parser.error("--spike-count must be at least 1.")
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    run(args.history_buckets, args.spike_after, args.interval_seconds, args.spike_count)
+    run(args.history_buckets, args.spike_after, args.interval_seconds, args.spike_count, args.seed)
 
 
 if __name__ == "__main__":

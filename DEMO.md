@@ -19,11 +19,11 @@ Do these steps one time. The "Setup" section of README.md gives the full details
 Run all commands from the repository root. If you do not activate the virtual environment, use `.venv/bin/python` and
 `.venv/bin/streamlit` instead of `python` and `streamlit`.
 
-1. Activate the virtual environment and start the producer with two demand spikes:
+1. Activate the virtual environment and start the producer with three demand spikes:
 
    ```bash
    source .venv/bin/activate
-   python -m producer.producer --history-buckets 30 --spike-after 3 --spike-count 2
+   python -m producer.producer --history-buckets 30 --spike-after 3 --spike-count 3
    ```
 
 2. In a second terminal, activate the virtual environment and start the dashboard:
@@ -39,12 +39,11 @@ Run all commands from the repository root. If you do not activate the virtual en
 
 The producer first writes 30 one-minute buckets of synthetic demand history for three parts. It also writes the initial
 inventory and supplier records. Then it sends one live usage event for each part every minute. Each usage event lowers
-the `on_hand` stock of its part, so the inventory table shows the stock go down. After the third live event, it adds two
-brake-pad demand spikes, one each minute.
+the `on_hand` stock of its part, so the inventory table shows the stock go down. After the third live event, it adds three
+demand spikes, one for each part, in random order.
 
 Flink adds up the usage in one-minute windows. `ML_FORECAST` (ARIMA) forecasts the demand for the next window. Each
-spike event (`quantity >= 8`) starts the Streaming Agent. The agent trigger applies to all parts, but this producer only
-adds spikes to brake pads. The agent uses the RTCE `queryData` tool to read the `demand_forecast`, `inventory`, and
+spike event (`quantity >= 8`) starts the Streaming Agent for the part of that event. The agent uses the RTCE `queryData` tool to read the `demand_forecast`, `inventory`, and
 `suppliers` Lightning Tables. It returns a JSON recommendation with `decision` (`REORDER` or `MONITOR`),
 `recommended_quantity`, and `rationale`.
 

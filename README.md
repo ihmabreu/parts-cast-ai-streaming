@@ -85,11 +85,13 @@ Run all commands from the repository root.
    To add a demand spike, start the producer with the spike flags:
 
    ```bash
-   python -m producer.producer --history-buckets 30 --spike-after 3 --spike-count 2
+   python -m producer.producer --history-buckets 30 --spike-after 3 --spike-count 3
    ```
 
-   With `--spike-after 3`, the spike starts after three live events. With `--spike-count 2`, the spike has two brake-pad
-   events. A usage event with `quantity >= 8` for any part starts one Streaming Agent run. Each run makes several model
+   With `--spike-after 3`, the spikes start after three live events. With `--spike-count 3`, the producer sends three
+   spikes. Each spike goes to a random part. The producer uses each part one time, in random order, before it uses a
+   part again. Thus, three spikes cover all three parts. To get the same order on each run, add `--seed <number>`. A usage
+   event with `quantity >= 8` for any part starts one Streaming Agent run. Each run makes several model
    and RTCE calls, and these calls have usage-based charges. The agent statement reads `parts_usage` from the latest
    offset, so it skips the records that were already in the topic. It reacts only to spikes that the producer sends
    after the agent statement starts.

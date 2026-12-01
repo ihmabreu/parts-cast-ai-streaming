@@ -16,17 +16,26 @@ class ProducerTests(unittest.TestCase):
         self.assertEqual({row["part_id"] for row in rows}, {part["part_id"] for part in PARTS})
         self.assertTrue(all(row["quantity"] > 0 for row in rows))
 
-    def test_spike_is_only_injected_for_brake_pad_after_threshold(self):
-        iterator = live_usage(spike_after=1, interval_seconds=0, rng=random.Random(42))
-        rows = [next(iterator) for _ in range(4)]
-        brake_rows = [row for row in rows if row["part_id"] == "brake-pad-kit"]
-        self.assertEqual(brake_rows[0]["quantity"], 2)
-        self.assertGreater(brake_rows[1]["quantity"], 2)
+    @staticmethod
+    def _spiked(rows):
+        return [row["part_id"] for row in rows if row["quantity"] >= 8]
 
-    def test_spike_count_limits_spiked_events(self):
-        iterator = live_usage(spike_after=0, interval_seconds=0, rng=random.Random(42), spike_count=2)
-        brake_rows = [row for row in (next(iterator) for _ in range(12)) if row["part_id"] == "brake-pad-kit"]
-        self.assertEqual([row["quantity"] > 2 for row in brake_rows], [True, True, False, False])
+    def test_no_spikes_before_threshold(self):
+        iterator = live_usage(spike_after=6, interval_seconds=0, rng=random.Random(1), spike_count=3)
+        self.assertEqual(self._spiked(next(iterator) for _ in range(6)), [])
+
+    def test_spikes_cover_every_part_once_before_repeating(self):
+        for seed in range(10):
+            iterator = live_usage(spike_after=0, interval_seconds=0, rng=random.Random(seed), spike_count=3)
+            spiked = self._spiked(next(iterator) for _ in range(30))
+            self.assertCountEqual(spiked, [part["part_id"] for part in PARTS], f"seed {seed}")
+
+    def test_spike_order_changes_with_seed(self):
+        orders = set()
+        for seed in range(10):
+            iterator = live_usage(spike_after=0, interval_seconds=0, rng=random.Random(seed), spike_count=3)
+            orders.add(tuple(self._spiked(next(iterator) for _ in range(30))))
+        self.assertGreater(len(orders), 1)
 
     def test_apply_usage_depletes_stock_without_going_negative(self):
         stock = {"brake-pad-kit": 5, "oil-filter": 3}
